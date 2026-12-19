@@ -139,7 +139,7 @@ Voice (new, and the key finding):
 
 Reasons: no Rex preview, no new port, and SSH auth only. The VPS part is the same pulse setup that Rex Microphone uses. So the work stays useful.
 
-VPS side (run as `muiko`; `sox` and linger are already present):
+VPS side (run as your user; `sox` and linger are already present):
 
 ```bash
 sudo apt install --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins alsa-utils libsox-fmt-pulse
@@ -169,7 +169,7 @@ brew install ffmpeg
 ffmpeg -f avfoundation -list_devices true -i ""     # find the mic index, e.g. :0
 
 ffmpeg -loglevel error -f avfoundation -i ":0" -ac 1 -ar 16000 -f s16le - \
-  | ssh muiko@100.74.152.111 'cat > /run/user/1000/mac-mic.fifo'
+  | ssh user@your-server 'cat > /run/user/1000/mac-mic.fifo'
 ```
 
 Test on the VPS (a second Rex tab), while the Mac sender runs:
@@ -193,8 +193,8 @@ Security notes:
 - The audio goes inside SSH over Tailscale. ufw already allows only Tailscale.
 - Keep the FIFO in `/run/user/1000` with mode 600.
 - If you test VoiceMode or option C later, bind only to the Mac Tailscale IP and allow only the VPS:
-  - `voicemode serve --host <MAC_TS_IP> --no-allow-local --allow-ip 100.74.152.111/32 --secret <uuid>`
-  - Pulse on Mac: `load-module module-native-protocol-tcp listen=<MAC_TS_IP> auth-ip-acl=100.74.152.111`
+  - `voicemode serve --host <MAC_TS_IP> --no-allow-local --allow-ip <SERVER_TS_IP>/32 --secret <uuid>`
+  - Pulse on Mac: `load-module module-native-protocol-tcp listen=<MAC_TS_IP> auth-ip-acl=<SERVER_TS_IP>`
   - Better: keep the Mac server on `127.0.0.1` and use `ssh -R` or `rex forward share`. Then nothing listens on the network.
 
 ### Published tool
