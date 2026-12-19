@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Stream the Mac microphone to a server, so Claude Code /voice works there.
+# Usage: claude-voice on|off|toggle|status
+set -uo pipefail
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+HOST="${CLAUDE_VOICE_HOST:-}"
+CONFIG="$HOME/.config/claude-voice/config"
+[[ -f "$CONFIG" ]] && source "$CONFIG"
+HOST="${CLAUDE_VOICE_HOST:-$HOST}"
+MIC="${CLAUDE_VOICE_MIC:-:0}"
+MAX_MINUTES="${CLAUDE_VOICE_MAX_MINUTES:-30}"
+STATE_DIR="$HOME/.cache/claude-voice"
+PID_FILE="$STATE_DIR/sender.pid"
+LOG_FILE="$STATE_DIR/sender.log"
+
+mkdir -p "$STATE_DIR"
+
+notify() {
+  osascript -e "display notification \"$1\" with title \"Claude Voice\"" >/dev/null 2>&1 || true
+  echo "$1"
+}
+
+running() {
+  [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
+
+run_loop() {
+  local deadline=$(( $(date +%s) + MAX_MINUTES * 60 ))
+  local remote='f="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-voice-mic.fifo"; [ -p "$f" ] || { echo "no fifo at $f, run vps/setup.sh" >&2; exit 3; }; exec cat > "$f"'
+  while :; do
+    local left=$(( deadline - $(date +%s) ))
+    (( left <= 0 )) && break
+    echo "$(date '+%F %T') connect to $HOST"
+    ffmpeg -nostdin -loglevel error -f avfoundation -i "$MIC" -t "$left" -ac 1 -ar 16000 -f s16le - \
+      | ssh -o BatchMode=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=3 "$HOST" "$remote"
+    local code=$?
+    (( code == 3 )) && break
+    sleep 2
+  done
+  rm -f "$PID_FILE"
+  notify "Mic off (stopped)"
+}
+
+start() {
+  if [[ -z "$HOST" ]]; then
+    echo "Set CLAUDE_VOICE_HOST in $CONFIG, for example CLAUDE_VOICE_HOST=user@100.x.y.z" >&2
+    exit 1
+  fi
+  command -v ffmpeg >/dev/null || { echo "ffmpeg not found: brew install ffmpeg" >&2; exit 1; }
+  if running; then
+    echo "Already on (pid $(cat "$PID_FILE"))"
+    return
+  fi
+  nohup "$0" _run >>"$LOG_FILE" 2>&1 &
+  echo $! >"$PID_FILE"
+  disown
+  notify "Mic on, streaming to $HOST (auto off in $MAX_MINUTES min)"
+}
+
+stop() {
+  if ! running; then
+    rm -f "$PID_FILE"
+    echo "Already off"
+    return
+  fi
+  local pid kids
+  pid="$(cat "$PID_FILE")"
+  # get children first, they are reparented once the loop dies
+  kids="$(pgrep -P "$pid")"
+  kill "$pid" 2>/dev/null
+  [[ -n "$kids" ]] && kill $kids 2>/dev/null
+  rm -f "$PID_FILE"
+  notify "Mic off"
+}
+
+case "${1:-toggle}" in
+  on | start) start ;;
+  off | stop) stop ;;
+  toggle) if running; then stop; else start; fi ;;
+  status)
+    if running; then echo "on (pid $(cat "$PID_FILE"), host $HOST)"; else echo "off"; fi
+    ;;
+  log) tail -n 30 "$LOG_FILE" ;;
+  _run) run_loop ;;
+  *) echo "Usage: claude-voice on|off|toggle|status|log" >&2; exit 1 ;;
+esac
