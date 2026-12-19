@@ -32,4 +32,6 @@ Allow the microphone when macOS asks. Run `claude-voice off` to stop.
 
 ## Step 3: Talk
 
-In Claude Code on the VPS, run `/voice tap` one time. Then tap `Space`, talk, and tap `Space` again.
+First time only: in Claude Code on the VPS, run `/voice tap`. Claude Code saves it, so you never type it again.
+
+After that, just tap `Space`, talk, and tap `Space` again.
