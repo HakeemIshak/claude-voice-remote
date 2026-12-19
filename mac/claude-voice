@@ -29,6 +29,13 @@ running() {
 run_loop() {
   local deadline=$(( $(date +%s) + MAX_MINUTES * 60 ))
   local remote='f="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-voice-mic.fifo"; [ -p "$f" ] || { echo "no fifo at $f, run vps/setup.sh" >&2; exit 3; }; exec cat > "$f"'
+  # wall clock cap, ffmpeg -t counts audio written so it stalls when the server stops reading
+  (
+    while kill -0 $$ 2>/dev/null && (( $(date +%s) < deadline )); do sleep 2; done
+    kill -0 $$ 2>/dev/null && "$0" off
+    :
+  ) &
+  local watchdog=$!
   while :; do
     local left=$(( deadline - $(date +%s) ))
     (( left <= 0 )) && break
@@ -39,6 +46,7 @@ run_loop() {
     (( code == 3 )) && break
     sleep 2
   done
+  kill "$watchdog" 2>/dev/null
   rm -f "$PID_FILE"
   notify "Mic off (stopped)"
 }

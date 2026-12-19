@@ -17,6 +17,9 @@ done
 
 pactl list short sources 2>/dev/null | grep -q "$SOURCE_NAME" && ok "source $SOURCE_NAME exists" || bad "source $SOURCE_NAME missing, run vps/setup.sh"
 [[ "$(pactl get-default-source 2>/dev/null)" == "$SOURCE_NAME" ]] && ok "default source is $SOURCE_NAME" || bad "default source is $(pactl get-default-source 2>/dev/null)"
+systemctl --user is-active -q claude-voice-drain && ok "claude-voice-drain running" || bad "claude-voice-drain not running, run vps/setup.sh"
+state="$(pactl list short sources 2>/dev/null | awk -v n="$SOURCE_NAME" '$2==n{print $NF}')"
+[[ "$state" != "SUSPENDED" ]] && ok "source not suspended ($state)" || bad "source suspended, old audio can pile up"
 [[ -p "$FIFO" ]] && ok "fifo $FIFO" || bad "fifo $FIFO missing"
 grep -q 'type pulse' "$HOME/.asoundrc" 2>/dev/null && ok "~/.asoundrc sends ALSA to pulse" || bad "~/.asoundrc does not use pulse"
 [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" == "yes" ]] && ok "user linger on" || bad "user linger off"
