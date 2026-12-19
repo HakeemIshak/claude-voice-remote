@@ -65,10 +65,12 @@ stop() {
     echo "Already off"
     return
   fi
-  local pid
+  local pid kids
   pid="$(cat "$PID_FILE")"
+  # get children first, they are reparented once the loop dies
+  kids="$(pgrep -P "$pid")"
   kill "$pid" 2>/dev/null
-  pkill -P "$pid" 2>/dev/null
+  [[ -n "$kids" ]] && kill $kids 2>/dev/null
   rm -f "$PID_FILE"
   notify "Mic off"
 }
