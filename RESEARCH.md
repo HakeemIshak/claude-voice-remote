@@ -169,7 +169,7 @@ brew install ffmpeg
 ffmpeg -f avfoundation -list_devices true -i ""     # find the mic index, e.g. :0
 
 ffmpeg -loglevel error -f avfoundation -i ":0" -ac 1 -ar 16000 -f s16le - \
-  | ssh user@your-server 'cat > /run/user/1000/mac-mic.fifo'
+  | ssh you@your-vps 'cat > /run/user/1000/mac-mic.fifo'
 ```
 
 Test on the VPS (a second Rex tab), while the Mac sender runs:
@@ -190,7 +190,7 @@ Notes:
 Security notes:
 
 - Do not load `module-native-protocol-tcp` on the VPS. Pulse then listens only on a unix socket.
-- The audio goes inside SSH over Tailscale. ufw already allows only Tailscale.
+- The audio goes inside SSH, for example over Tailscale.
 - Keep the FIFO in `/run/user/1000` with mode 600.
 - If you test VoiceMode or option C later, bind only to the Mac Tailscale IP and allow only the VPS:
   - `voicemode serve --host <MAC_TS_IP> --no-allow-local --allow-ip <SERVER_TS_IP>/32 --secret <uuid>`

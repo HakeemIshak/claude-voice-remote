@@ -45,7 +45,7 @@ run_loop() {
 
 start() {
   if [[ -z "$HOST" ]]; then
-    echo "Set CLAUDE_VOICE_HOST in $CONFIG, for example CLAUDE_VOICE_HOST=user@100.x.y.z" >&2
+    echo "Set CLAUDE_VOICE_HOST in $CONFIG, for example CLAUDE_VOICE_HOST=you@your-vps" >&2
     exit 1
   fi
   command -v ffmpeg >/dev/null || { echo "ffmpeg not found: brew install ffmpeg" >&2; exit 1; }

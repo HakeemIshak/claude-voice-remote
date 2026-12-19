@@ -6,7 +6,7 @@ Give this file to Claude Code on the Mac. Claude Code then does the steps below.
 
 The user runs Claude Code on a Linux VPS through the Rex app. The VPS has no microphone. The VPS already has a virtual microphone that reads raw audio from a FIFO. This Mac must send its microphone audio to that FIFO over SSH. Then `/voice` in Claude Code on the VPS works.
 
-- VPS SSH target: `user@your-server` (Tailscale). SSH works without a password.
+- VPS SSH target: `you@your-vps` (Tailscale). SSH works without a password.
 - VPS repo: `~/claude-voice-remote` (change the path if you cloned it in a different place)
 - Mac microphone: avfoundation audio device `0` ("MacBook Pro Microphone").
 - ffmpeg is installed with Homebrew.
@@ -16,13 +16,13 @@ The user runs Claude Code on a Linux VPS through the Rex app. The VPS has no mic
 1. Copy the script from the VPS and install it:
    ```bash
    mkdir -p ~/.local/bin ~/.config/claude-voice
-   scp user@your-server:claude-voice-remote/mac/claude-voice ~/.local/bin/claude-voice
+   scp you@your-vps:claude-voice-remote/mac/claude-voice ~/.local/bin/claude-voice
    chmod +x ~/.local/bin/claude-voice
    ```
 2. Make sure `~/.local/bin` is on the PATH in `~/.zshrc`. Add it only if it is missing.
 3. Write the config file `~/.config/claude-voice/config`:
    ```bash
-   CLAUDE_VOICE_HOST=user@your-server
+   CLAUDE_VOICE_HOST=you@your-vps
    CLAUDE_VOICE_MIC=:0
    CLAUDE_VOICE_MAX_MINUTES=30
    ```
@@ -30,7 +30,7 @@ The user runs Claude Code on a Linux VPS through the Rex app. The VPS has no mic
    ```bash
    claude-voice on
    claude-voice status
-   ssh user@your-server '~/claude-voice-remote/vps/doctor.sh'
+   ssh you@your-vps '~/claude-voice-remote/vps/doctor.sh'
    claude-voice off
    ```
    The doctor must show "1 s test recording has sound". If macOS asks for microphone permission, the user must click Allow.
