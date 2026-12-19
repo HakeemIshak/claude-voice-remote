@@ -51,6 +51,26 @@ for id in $(pactl list short modules 2>/dev/null | awk '$2=="module-pipe-source"
   pactl unload-module "$id" || true
 done
 
+# drain reader keeps the source running, else it suspends, stops reading the fifo and old audio piles up
+UNIT_DIR="$HOME/.config/systemd/user"
+mkdir -p "$UNIT_DIR"
+cat >"$UNIT_DIR/claude-voice-drain.service" <<UNIT
+[Unit]
+Description=Keep $SOURCE_NAME running so its FIFO never fills with old audio
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+ExecStart=/usr/bin/parec -d $SOURCE_NAME --raw --latency-msec=100 --client-name=claude-voice-drain
+StandardOutput=null
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
+UNIT
+systemctl --user daemon-reload
+
 systemctl --user enable pipewire pipewire-pulse wireplumber >/dev/null 2>&1
 systemctl --user restart pipewire pipewire-pulse wireplumber
 
@@ -58,8 +78,14 @@ for _ in $(seq 1 20); do
   pactl list short sources 2>/dev/null | grep -q "$SOURCE_NAME" && break
   sleep 0.5
 done
-pactl set-default-source "$SOURCE_NAME"
+# wireplumber can be slow after a restart
+for _ in $(seq 1 20); do
+  pactl set-default-source "$SOURCE_NAME" 2>/dev/null && break
+  sleep 0.5
+done
 chmod 600 "$FIFO"
+systemctl --user enable claude-voice-drain >/dev/null 2>&1
+systemctl --user restart claude-voice-drain
 
 echo "Ready. Default source: $(pactl get-default-source)"
 echo "FIFO: $FIFO"
